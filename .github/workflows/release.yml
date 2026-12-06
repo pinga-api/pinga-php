@@ -1,0 +1,39 @@
+# Release do pacote pinga-api/pinga-php.
+#
+# O Packagist lê as tags direto do GitHub: publicar uma versão é publicar um release (tag
+# `v<versão>`), e o pacote é atualizado pelo webhook do GitHub App do Packagist, sem token de longa
+# duração neste repositório. Este workflow só valida o release (testes, gate de cobertura e tag ×
+# `Pinga\Version::VERSION`); ele não publica nada.
+#
+# Trusted Publishing por OIDC no Packagist NÃO está configurado: não confirmamos que o Packagist
+# ofereça esse mecanismo. Se vier a existir, entra aqui, com `id-token: write`, depois de verificado.
+name: release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          coverage: none
+          tools: composer:v2
+      - run: composer validate --strict
+      - run: composer install --no-interaction --no-progress
+      - run: composer test
+      - run: composer check:coverage
+      - name: Tag e Version::VERSION concordam
+        run: |
+          version="$(php -r 'require "vendor/autoload.php"; echo Pinga\Version::VERSION;')"
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} não corresponde a Pinga\\Version::VERSION (${version})" >&2
+            exit 1
+          fi
