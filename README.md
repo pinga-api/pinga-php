@@ -208,7 +208,7 @@ A API key nunca aparece em mensagem de erro nem em log do SDK.
 ## Segurança e postura pós-quântica
 
 O transporte é TLS até a API. A postura da Pinga em criptografia pós-quântica está descrita na
-[documentação](https://docs.pinga.api.br/docs).
+[página de postura pós-quântica](https://docs.pinga.api.br/seguranca-pos-quantica).
 
 ## Desenvolvimento
 

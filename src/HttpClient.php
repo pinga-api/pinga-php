@@ -28,7 +28,13 @@ final class HttpClient
     private const IDEMPOTENCY_IN_PROGRESS = 'https://pinga.api.br/errors/idempotency-in-progress';
 
     public readonly string $baseUrl;
-    private readonly string $apiKey;
+    /**
+     * API key por instância, fora das propriedades do objeto: `print_r`, `var_dump`, `var_export`
+     * e `serialize` não alcançam propriedade estática.
+     *
+     * @var \WeakMap<self, string>|null
+     */
+    private static ?\WeakMap $apiKeys = null;
     private readonly int $maxRetries;
     private readonly float $timeout;
     private readonly ClientInterface $http;
@@ -54,7 +60,13 @@ final class HttpClient
         if ($apiKey === null || $apiKey === '') {
             throw new \InvalidArgumentException('API key ausente: passe `api_key` ao criar o cliente ou defina PINGA_API_KEY.');
         }
-        $this->apiKey = $apiKey;
+        // Valida antes de montar o header: o Guzzle ecoa o valor de um header inválido na mensagem
+        // de erro, e a chave nunca pode aparecer em mensagem.
+        if (preg_match('/^[\x21-\x7E]+$/', $apiKey) !== 1) {
+            throw new \InvalidArgumentException('API key malformada: esperado texto ASCII visível, sem espaço nem quebra de linha.');
+        }
+        self::$apiKeys ??= new \WeakMap();
+        self::$apiKeys[$this] = $apiKey;
         $this->baseUrl = rtrim($options['base_url'] ?? self::env('PINGA_BASE_URL') ?? self::DEFAULT_BASE_URL, '/');
         $this->maxRetries = $options['max_retries'] ?? self::DEFAULT_MAX_RETRIES;
         $this->timeout = (float) ($options['timeout'] ?? self::DEFAULT_TIMEOUT);
@@ -84,7 +96,8 @@ final class HttpClient
             $this->defaultHeaders,
             $options->headers,
         );
-        $headers['Authorization'] = 'Bearer ' . $this->apiKey;
+        $apiKey = self::$apiKeys[$this] ?? throw new \LogicException('Cliente sem API key (objeto desserializado?): crie um novo.');
+        $headers['Authorization'] = 'Bearer ' . $apiKey;
         // Uma chave por chamada lógica, decidida antes do laço: toda retentativa reusa a mesma, e é
         // isso que impede o reenvio de virar um segundo email.
         if ($spec['idempotent']) {
@@ -149,6 +162,21 @@ final class HttpClient
             return is_array($response) ? $response : [];
         };
         return new Page($fetch($cursor), $fetch);
+    }
+
+    /**
+     * `print_r`, `var_dump` e `var_export` nunca mostram a API key.
+     *
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return [
+            'baseUrl' => $this->baseUrl,
+            'apiKey' => '[REDACTED]',
+            'maxRetries' => $this->maxRetries,
+            'timeout' => $this->timeout,
+        ];
     }
 
     /** Backoff exponencial com jitter: metade fixa, metade aleatória. Em milissegundos. */

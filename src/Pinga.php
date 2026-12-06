@@ -51,4 +51,14 @@ final class Pinga
         $this->webhooks = new Webhooks($http);
         $this->suppressions = new Suppressions($http);
     }
+
+    /**
+     * `print_r` e `var_dump` mostram só os recursos, sem o transporte que guarda a API key.
+     *
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return ['version' => self::VERSION, 'resources' => ['emails', 'notifications', 'templates', 'deliveries', 'webhooks', 'suppressions']];
+    }
 }

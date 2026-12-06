@@ -1,12 +1,12 @@
 # Release do pacote pinga-api/pinga-php.
 #
 # O Packagist lê as tags direto do GitHub: publicar uma versão é publicar um release (tag
-# `v<versão>`). Este workflow valida o release e notifica o Packagist por OIDC (Trusted
-# Publishing), sem token de longa duração em segredo do repositório: o Packagist confia neste
-# repositório + este arquivo de workflow, configurados no pacote. Renomear este arquivo quebra a
-# notificação até o Packagist ser reconfigurado. Enquanto o Trusted Publishing não estiver
-# configurado no Packagist, a etapa de notificação falha sem efeito colateral; o webhook padrão
-# do GitHub App do Packagist continua atualizando o pacote.
+# `v<versão>`), e o pacote é atualizado pelo webhook do GitHub App do Packagist, sem token de longa
+# duração neste repositório. Este workflow só valida o release (testes, gate de cobertura e tag ×
+# `Pinga\Version::VERSION`); ele não publica nada.
+#
+# Trusted Publishing por OIDC no Packagist NÃO está configurado: não confirmamos que o Packagist
+# ofereça esse mecanismo. Se vier a existir, entra aqui, com `id-token: write`, depois de verificado.
 name: release
 
 on:
@@ -15,7 +15,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   release:
@@ -38,13 +37,3 @@ jobs:
             echo "Tag ${GITHUB_REF_NAME} não corresponde a Pinga\\Version::VERSION (${version})" >&2
             exit 1
           fi
-      - name: Notifica o Packagist (OIDC)
-        continue-on-error: true
-        env:
-          PACKAGE: pinga-api/pinga-php
-        run: |
-          token="$(curl -sSf -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
-            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=packagist.org" | jq -r .value)"
-          curl -sSf -X POST -H "Authorization: Bearer ${token}" -H "Content-Type: application/json" \
-            "https://packagist.org/api/update-package" \
-            -d "{\"repository\":{\"url\":\"https://github.com/${GITHUB_REPOSITORY}\"}}"
