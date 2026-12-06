@@ -123,11 +123,16 @@ Verifique a assinatura com o **corpo bruto** da requisição, antes de interpret
 use Pinga\Exception\WebhookVerificationException;
 use Pinga\Webhook;
 
+$segredo = getenv('PINGA_WEBHOOK_SECRET'); // false quando a variável não existe
+if ($segredo === false || $segredo === '') {
+    throw new RuntimeException('Configuração ausente: defina PINGA_WEBHOOK_SECRET com o segredo do webhook.');
+}
+
 try {
     $evento = Webhook::constructEvent(
         file_get_contents('php://input'),
         $_SERVER['HTTP_X_WEBHOOK_SIGNATURE'] ?? null,
-        getenv('PINGA_WEBHOOK_SECRET'),
+        $segredo,
     );
     if ($evento['type'] === 'email.bounced') {
         // ...
