@@ -26,7 +26,7 @@ final class ReadmeExamplesTest extends TestCase
     }
 
     /** @param array<string, mixed> $extra */
-    private static function run(string $code, array $extra = []): void
+    private static function exec(string $code, array $extra = []): void
     {
         $guzzle = new Client(['handler' => static fn () => Create::promiseFor(new Response(
             200,
@@ -55,13 +55,13 @@ final class ReadmeExamplesTest extends TestCase
     {
         $outros = array_filter(self::blocks(), static fn (string $b): bool => !str_contains($b, 'constructEvent'));
         self::assertGreaterThan(5, count($outros));
-        array_map([self::class, 'run'], $outros);
+        array_map([self::class, 'exec'], $outros);
     }
 
     public function testBlocoQuebradoFalha(): void
     {
         $this->expectException(\Error::class);
-        self::run('$pinga->metodoQueNaoExiste();');
+        self::exec('$pinga->metodoQueNaoExiste();');
     }
 
     public function testWebhookSemSegredoDaErroClaro(): void
@@ -69,7 +69,7 @@ final class ReadmeExamplesTest extends TestCase
         putenv('PINGA_WEBHOOK_SECRET');
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('PINGA_WEBHOOK_SECRET');
-        self::run(self::webhookBlock());
+        self::exec(self::webhookBlock());
     }
 
     public function testWebhookComSegredoValidaAssinatura(): void
@@ -81,7 +81,7 @@ final class ReadmeExamplesTest extends TestCase
             $_SERVER['HTTP_X_WEBHOOK_SIGNATURE'] = "t={$t},v1=" . hash_hmac('sha256', "{$t}.{$corpo}", self::SECRET);
             $code = str_replace("file_get_contents('php://input')", '$corpo', self::webhookBlock());
             $code = str_replace('// ...', '$bounced = true;', $code);
-            self::run($code . "\nif (empty(\$bounced)) { throw new \\LogicException('assinatura recusada'); }", ['corpo' => $corpo]);
+            self::exec($code . "\nif (empty(\$bounced)) { throw new \\LogicException('assinatura recusada'); }", ['corpo' => $corpo]);
             $this->addToAssertionCount(1);
         } finally {
             putenv('PINGA_WEBHOOK_SECRET');
