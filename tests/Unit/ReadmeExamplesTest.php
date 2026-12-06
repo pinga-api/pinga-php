@@ -48,25 +48,14 @@ final class ReadmeExamplesTest extends TestCase
 
     private static function webhookBlock(): string
     {
-        foreach (self::blocks() as $b) {
-            if (str_contains($b, 'constructEvent')) {
-                return $b;
-            }
-        }
-        self::fail('bloco de webhook não encontrado');
+        return current(array_filter(self::blocks(), static fn (string $b): bool => str_contains($b, 'constructEvent'))) ?: self::fail('bloco de webhook não encontrado');
     }
 
     public function testBlocosNaoWebhookExecutam(): void
     {
-        $n = 0;
-        foreach (self::blocks() as $b) {
-            if (str_contains($b, 'constructEvent')) {
-                continue;
-            }
-            self::run($b);
-            $n++;
-        }
-        self::assertGreaterThan(5, $n);
+        $outros = array_filter(self::blocks(), static fn (string $b): bool => !str_contains($b, 'constructEvent'));
+        self::assertGreaterThan(5, count($outros));
+        array_map([self::class, 'run'], $outros);
     }
 
     public function testBlocoQuebradoFalha(): void
