@@ -98,7 +98,8 @@ final class ReadmeExamplesTest extends TestCase
 
     public function testBlocosNaoWebhookExecutam(): void
     {
-        self::assertGreaterThan(5, self::execNaoWebhook());
+        // README tem 7 blocos php; 1 é o de webhook, os outros 6 rodam aqui.
+        self::assertSame(6, self::execNaoWebhook());
     }
 
     public function testFalhaCitaBlocoELinhaAbsolutaDoReadme(): void
@@ -146,22 +147,61 @@ final class ReadmeExamplesTest extends TestCase
         }
     }
 
-    public function testWebhookComSegredoValidaAssinatura(): void
+    public function testWebhookComAssinaturaValidaResponde204(): void
+    {
+        $corpo = '{"type":"email.bounced"}';
+        $t = time();
+        $assinatura = "t={$t},v1=" . hash_hmac('sha256', "{$t}.{$corpo}", self::SECRET);
+        self::assertSame(204, $this->rodarWebhook($corpo, $assinatura, true));
+    }
+
+    public function testWebhookComAssinaturaInvalidaResponde400(): void
+    {
+        self::assertSame(400, $this->rodarWebhook('{"type":"email.bounced"}', 't=1,v1=invalida', false));
+    }
+
+    /** Roda o bloco de webhook do README e devolve o status HTTP que ele definiu. */
+    private function rodarWebhook(string $corpo, string $assinatura, bool $esperaEvento): int|false
     {
         $original = getenv('PINGA_WEBHOOK_SECRET');
+        $this->addTeardown(fn () => self::restaurarSegredo($original));
         putenv('PINGA_WEBHOOK_SECRET=' . self::SECRET);
-        try {
-            $corpo = '{"type":"email.bounced"}';
-            $t = time();
-            $_SERVER['HTTP_X_WEBHOOK_SIGNATURE'] = "t={$t},v1=" . hash_hmac('sha256', "{$t}.{$corpo}", self::SECRET);
-            $code = str_replace("file_get_contents('php://input')", '$corpo', self::webhookBlock());
-            $code = str_replace('// ...', '$bounced = true;', $code);
-            self::exec($code . "\nif (empty(\$bounced)) { throw new \\LogicException('assinatura recusada'); }", ['corpo' => $corpo]);
-            $this->addToAssertionCount(1);
-        } finally {
-            self::restaurarSegredo($original);
-            unset($_SERVER['HTTP_X_WEBHOOK_SIGNATURE']);
+        $_SERVER['HTTP_X_WEBHOOK_SIGNATURE'] = $assinatura;
+        $code = str_replace("file_get_contents('php://input')", '$corpo', self::webhookBlock());
+        $code = str_replace('// ...', '$bounced = true;', $code);
+        self::exec($code . "\nif (" . ($esperaEvento ? '' : '!') . "empty(\$bounced)) { throw new \\LogicException('ramo errado'); }", ['corpo' => $corpo]);
+        return http_response_code();
+    }
+
+    private mixed $serverOriginal = null;
+    private int|false $statusOriginal = false;
+    /** @var list<callable> */
+    private array $teardowns = [];
+
+    private function addTeardown(callable $f): void
+    {
+        $this->teardowns[] = $f;
+    }
+
+    protected function setUp(): void
+    {
+        $this->serverOriginal = $_SERVER['HTTP_X_WEBHOOK_SIGNATURE'] ?? null;
+        $this->statusOriginal = http_response_code();
+    }
+
+    protected function tearDown(): void
+    {
+        foreach ($this->teardowns as $f) {
+            $f();
         }
+        $this->teardowns = [];
+        if ($this->serverOriginal === null) {
+            unset($_SERVER['HTTP_X_WEBHOOK_SIGNATURE']);
+        } else {
+            $_SERVER['HTTP_X_WEBHOOK_SIGNATURE'] = $this->serverOriginal;
+        }
+        // Sem status prévio (CLI), 200 é o equivalente a "não definido".
+        http_response_code($this->statusOriginal === false ? 200 : $this->statusOriginal);
     }
 
     private static function restaurarSegredo(string|false $original): void
