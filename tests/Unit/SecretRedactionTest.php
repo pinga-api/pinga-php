@@ -42,14 +42,28 @@ final class SecretRedactionTest extends TestCase
         self::assertSame('Bearer ' . self::KEY, $this->request(0)->getHeaderLine('Authorization'));
     }
 
-    public function testMalformedKeyIsRejectedWithoutEchoingIt(): void
+    /** @return iterable<string, array{0: string}> */
+    public static function malformedKeys(): iterable
+    {
+        yield 'CRLF no meio' => ["pg_test_VAZA\r\nX-Injetado: 1"];
+        yield 'newline no fim' => ["pg_test_VAZA\n"];
+        yield 'espaço' => ['pg_test_VAZA x'];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('malformedKeys')]
+    public function testMalformedKeyIsRejectedWithoutEchoingIt(string $key): void
     {
         try {
-            new Pinga(['api_key' => "pg_test_VAZA\r\nX-Injetado: 1"]);
+            new Pinga(['api_key' => $key]);
             self::fail('esperava InvalidArgumentException');
         } catch (\InvalidArgumentException $e) {
             self::assertStringNotContainsString('VAZA', $e->getMessage());
-            self::assertStringNotContainsString('VAZA', (string) $e);
+            // Os frames do SDK no trace trazem a chave como SensitiveParameterValue.
+            foreach ($e->getTrace() as $frame) {
+                if (str_starts_with($frame['class'] ?? '', 'Pinga\\') && !str_starts_with($frame['class'] ?? '', 'Pinga\\Tests\\')) {
+                    self::assertStringNotContainsString('VAZA', print_r($frame['args'] ?? [], true));
+                }
+            }
         }
     }
 }

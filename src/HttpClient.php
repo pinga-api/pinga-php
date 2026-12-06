@@ -62,7 +62,7 @@ final class HttpClient
         }
         // Valida antes de montar o header: o Guzzle ecoa o valor de um header inválido na mensagem
         // de erro, e a chave nunca pode aparecer em mensagem.
-        if (preg_match('/^[\x21-\x7E]+$/', $apiKey) !== 1) {
+        if (preg_match('/\A[\x21-\x7E]+\z/', $apiKey) !== 1) {
             throw new \InvalidArgumentException('API key malformada: esperado texto ASCII visível, sem espaço nem quebra de linha.');
         }
         self::$apiKeys ??= new \WeakMap();
