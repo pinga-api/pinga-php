@@ -1,0 +1,50 @@
+# Release do pacote pinga-api/pinga-php.
+#
+# O Packagist lê as tags direto do GitHub: publicar uma versão é publicar um release (tag
+# `v<versão>`). Este workflow valida o release e notifica o Packagist por OIDC (Trusted
+# Publishing), sem token de longa duração em segredo do repositório: o Packagist confia neste
+# repositório + este arquivo de workflow, configurados no pacote. Renomear este arquivo quebra a
+# notificação até o Packagist ser reconfigurado. Enquanto o Trusted Publishing não estiver
+# configurado no Packagist, a etapa de notificação falha sem efeito colateral; o webhook padrão
+# do GitHub App do Packagist continua atualizando o pacote.
+name: release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          coverage: none
+          tools: composer:v2
+      - run: composer validate --strict
+      - run: composer install --no-interaction --no-progress
+      - run: composer test
+      - run: composer check:coverage
+      - name: Tag e Version::VERSION concordam
+        run: |
+          version="$(php -r 'require "vendor/autoload.php"; echo Pinga\Version::VERSION;')"
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} não corresponde a Pinga\\Version::VERSION (${version})" >&2
+            exit 1
+          fi
+      - name: Notifica o Packagist (OIDC)
+        continue-on-error: true
+        env:
+          PACKAGE: pinga-api/pinga-php
+        run: |
+          token="$(curl -sSf -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=packagist.org" | jq -r .value)"
+          curl -sSf -X POST -H "Authorization: Bearer ${token}" -H "Content-Type: application/json" \
+            "https://packagist.org/api/update-package" \
+            -d "{\"repository\":{\"url\":\"https://github.com/${GITHUB_REPOSITORY}\"}}"
