@@ -20,6 +20,7 @@ final class Operations
     public const ALL = [
         // Envio
         'sendEmail' => ['method' => 'POST', 'path' => '/v1/emails', 'idempotent' => true],
+        'validateEmail' => ['method' => 'POST', 'path' => '/v1/emails/validate', 'idempotent' => false],
 
         // Tipos de notificação
         'createNotificationType' => ['method' => 'POST', 'path' => '/v1/notifications', 'idempotent' => true],

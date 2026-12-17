@@ -98,8 +98,8 @@ final class ReadmeExamplesTest extends TestCase
 
     public function testBlocosNaoWebhookExecutam(): void
     {
-        // README tem 7 blocos php; 1 é o de webhook, os outros 6 rodam aqui.
-        self::assertSame(6, self::execNaoWebhook());
+        // README tem 8 blocos php; 1 é o de webhook, os outros 7 rodam aqui.
+        self::assertSame(7, self::execNaoWebhook());
     }
 
     public function testFalhaCitaBlocoELinhaAbsolutaDoReadme(): void

@@ -79,7 +79,7 @@ final class CoverageTest extends \PHPUnit\Framework\TestCase
         $report = Coverage::check($contract, Operations::ALL, Coverage::findUsedOperations($sources), $config);
 
         self::assertSame([], $report['failures']);
-        self::assertCount(42, Operations::ALL);
-        self::assertSame(42, $report['covered']);
+        self::assertCount(43, Operations::ALL);
+        self::assertSame(43, $report['covered']);
     }
 }

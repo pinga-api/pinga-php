@@ -15,6 +15,7 @@ final class ResourcesTest extends TestCase
     {
         $p = ['x' => 1];
         yield 'emails.send' => ['sendEmail', fn (Pinga $c) => $c->emails->send($p, test: true), '/v1/emails?test=true'];
+        yield 'emails.validate' => ['validateEmail', fn (Pinga $c) => $c->emails->validate('ana@exemplo.com.br'), '/v1/emails/validate'];
         yield 'notifications.create' => ['createNotificationType', fn (Pinga $c) => $c->notifications->create($p), '/v1/notifications'];
         yield 'notifications.list' => ['listNotificationTypes', fn (Pinga $c) => $c->notifications->list(), '/v1/notifications'];
         yield 'notifications.get' => ['getNotificationType', fn (Pinga $c) => $c->notifications->get('s'), '/v1/notifications/s'];

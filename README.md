@@ -6,7 +6,7 @@ SDK PHP oficial da [Pinga](https://pinga.api.br), API de email transacional.
 - Idempotência, retentativa, paginação, erros tipados e verificação de webhook já resolvidos, com
   o mesmo comportamento do [SDK TypeScript](https://github.com/pinga-api/pinga-node).
 - Cobre o núcleo transacional do [contrato público](https://docs.pinga.api.br/openapi-public.json):
-  envio, tipos de notificação, templates, entregas, webhooks e supressões (42 operações).
+  envio, tipos de notificação, templates, entregas, webhooks e supressões (43 operações).
 
 Usa Laravel? O pacote [`pinga-api/pinga-laravel`](https://github.com/pinga-api/pinga-laravel) traz
 o service provider, a facade e um transporte de email: você troca `MAIL_MAILER` e continua usando
@@ -64,11 +64,38 @@ $pinga->emails->send([
 ]);
 ```
 
+## Validar email no cadastro
+
+`emails->validate()` confere um endereço com as mesmas regras que o envio aplica (sintaxe, erro de
+digitação provável no domínio, domínio sem MX) sem enviar nada nem gravar nada. Use no formulário
+de cadastro, antes de aceitar o endereço:
+
+```php
+use Pinga\EmailValidation;
+
+$validacao = $pinga->emails->validate('ana@gmial.com');
+
+if ($validacao->isUndeliverable()) {
+    $mensagem = $validacao->suggestion !== null
+        ? "Você quis dizer {$validacao->suggestion}?"   // reason: likely_typo
+        : 'Esse endereço não recebe email. Confira e tente de novo.';
+} elseif ($validacao->result === EmailValidation::RESULT_UNKNOWN) {
+    // Não deu para confirmar agora: aceite e deixe o envio decidir.
+}
+```
+
+O retorno é um `Pinga\EmailValidation` imutável com `email`, `result` (`deliverable`,
+`undeliverable` ou `unknown`), `reason` (`invalid_syntax`, `likely_typo`, `undeliverable_domain`
+ou `null`) e `suggestion`. Endereço recusado é retorno normal, não exceção: a `PingaException` fica
+para requisição malformada (`422`, ex.: email vazio), autenticação e limite de taxa. A chamada não
+leva `Idempotency-Key`, aceita API key de escopo `send` e não revela se o endereço está na lista de
+supressão.
+
 ## Recursos
 
 | Recurso | Métodos |
 |---|---|
-| `$pinga->emails` | `send` |
+| `$pinga->emails` | `send`, `validate` |
 | `$pinga->notifications` | `create`, `list`, `get`, `update`, `delete`, `trigger` |
 | `$pinga->templates` | `create`, `list`, `get`, `getBySlug`, `update`, `delete`, `deletionPreflight`, `listVersions`, `publish`, `discardDraft`, `archive`, `unarchive`, `preview`, `diffVersion`, `restoreVersion`, `export`, `exportVersion`, `import` |
 | `$pinga->deliveries` | `list`, `get`, `resend`, `listWebhookAttempts` |
